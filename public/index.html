@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>JWT Chat App</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            padding: 20px;
+        }
+
+        #messages {
+            border: 1px solid black;
+            height: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            margin-top: 20px;
+        }
+
+        .message {
+            margin-bottom: 10px;
+        }
+
+        .notification {
+            color: blue;
+            font-style: italic;
+            margin-bottom: 10px;
+        }
+
+        .notification-forLeft {
+            color: red;
+            font-style: italic;
+            margin-bottom: 10px;
+        }
+
+        .notification-forTyping {
+            color: green;
+            font-style: italic;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Register</h2>
+
+    <input id="regUsername" placeholder="Username">
+
+    <input id="regEmail" placeholder="Email">
+
+    <input id="regPassword" placeholder="Password">
+
+    <button id="registerBtn">
+        Register
+    </button>
+
+    <hr>
+
+    <h2>Login</h2>
+
+    <input id="loginEmail" placeholder="Email">
+
+    <input id="loginPassword" placeholder="Password">
+
+    <button id="loginBtn">
+        Login
+    </button>
+
+    <button id="connectBtn">
+        Connect Socket
+    </button>
+
+    <div id="status"></div>
+
+    <hr>
+
+    <input type="text" id="room" placeholder="Room Name">
+
+    <button id="joinBtn">
+        Join Room
+    </button>
+
+    <button id="leaveBtn">
+        Leave Room
+    </button>
+
+    <hr>
+
+    <h3>Online Users</h3>
+
+    <ul id="users"></ul>
+
+    <hr>
+
+    <input type="text" id="message" placeholder="Enter Message">
+
+    <button id="sendBtn">
+        Send
+    </button>
+
+    <div id="messages"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+
+    <script>
+
+        let socket;
+
+        let currentRoom = "";
+
+        const usersList =
+            document.getElementById(
+                "users"
+            );
+
+        const messagesDiv =
+            document.getElementById(
+                "messages"
+            );
+
+
+
+        // ---------------- REGISTER ----------------
+
+        document
+            .getElementById(
+                "registerBtn"
+            )
+            .addEventListener(
+                "click",
+                async () => {
+
+                    const username =
+                        document
+                            .getElementById(
+                                "regUsername"
+                            ).value;
+
+                    const email =
+                        document
+                            .getElementById(
+                                "regEmail"
+                            ).value;
+
+                    const password =
+                        document
+                            .getElementById(
+                                "regPassword"
+                            ).value;
+
+                    const response =
+                        await fetch(
+                            "/register",
+                            {
+                                method: "POST",
+
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
+
+                                body:
+                                    JSON.stringify({
+                                        username,
+                                        email,
+                                        password
+                                    })
+                            }
+                        );
+
+                    const data =
+                        await response.json();
+
+                    alert(
+                        data.message
+                    );
+
+                }
+            );
+
+
+
+        // ---------------- LOGIN ----------------
+
+        document
+            .getElementById(
+                "loginBtn"
+            )
+            .addEventListener(
+                "click",
+                async () => {
+
+                    const email =
+                        document
+                            .getElementById(
+                                "loginEmail"
+                            ).value;
+
+                    const password =
+                        document
+                            .getElementById(
+                                "loginPassword"
+                            ).value;
+
+                    const response =
+                        await fetch(
+                            "/login",
+                            {
+                                method: "POST",
+
+                                headers: {
+                                    "Content-Type":
+                                        "application/json"
+                                },
+
+                                body:
+                                    JSON.stringify({
+                                        email,
+                                        password
+                                    })
+                            }
+                        );
+
+                    const data =
+                        await response.json();
+
+                    if (
+                        data.token
+                    ) {
+
+                        localStorage.setItem(
+                            "token",
+                            data.token
+                        );
+
+                        alert(
+                            "Login Success"
+                        );
+
+                    }
+
+                }
+            );
+
+
+
+        // ---------------- CONNECT SOCKET ----------------
+
+        document
+            .getElementById(
+                "connectBtn"
+            )
+            .addEventListener(
+                "click",
+                () => {
+
+                    socket = io({
+
+                        auth: {
+
+                            token:
+                                localStorage.getItem(
+                                    "token"
+                                )
+
+                        }
+
+                    });
+
+
+                    socket.on(
+                        "connect",
+                        () => {
+
+                            document
+                                .getElementById(
+                                    "status"
+                                )
+                                .textContent =
+                                "Socket Connected";
+
+                        }
+                    );
+
+
+                    socket.on(
+                        "connect_error",
+                        (error) => {
+
+                            document
+                                .getElementById(
+                                    "status"
+                                )
+                                .textContent =
+                                error.message;
+
+                        }
+                    );
+
+
+
+                    // -------- ONLINE USERS --------
+
+                    socket.on(
+                        "updateUsers",
+                        (users) => {
+
+                            usersList.innerHTML = "";
+
+                            users.forEach(
+                                (user) => {
+
+                                    const li =
+                                        document.createElement(
+                                            "li"
+                                        );
+
+                                    li.textContent =
+                                        `🟢 ${user}`;
+
+                                    usersList.appendChild(
+                                        li
+                                    );
+
+                                }
+                            );
+
+                        }
+                    );
+
+
+
+                    // -------- JOIN --------
+
+                    socket.on(
+                        "notification",
+                        (msg) => {
+
+                            const div =
+                                document.createElement(
+                                    "div"
+                                );
+
+                            div.classList.add(
+                                "notification"
+                            );
+
+                            div.textContent =
+                                msg;
+
+                            messagesDiv.appendChild(
+                                div
+                            );
+
+                        }
+                    );
+
+
+
+                    // -------- MESSAGE --------
+
+                    socket.on(
+                        "receiveMessage",
+                        (data) => {
+
+                            const div =
+                                document.createElement(
+                                    "div"
+                                );
+
+                            div.classList.add(
+                                "message"
+                            );
+
+                            div.textContent =
+                                `${data.username}: ${data.message}`;
+
+                            messagesDiv.appendChild(
+                                div
+                            );
+
+                        }
+                    );
+
+
+
+                    // -------- LEAVE --------
+
+                    socket.on(
+                        "userLeft",
+                        (msg) => {
+
+                            const div =
+                                document.createElement(
+                                    "div"
+                                );
+
+                            div.classList.add(
+                                "notification-forLeft"
+                            );
+
+                            div.textContent =
+                                msg;
+
+                            messagesDiv.appendChild(
+                                div
+                            );
+
+                        }
+                    );
+
+
+
+                    // -------- TYPING --------
+
+                    let typingTimer;
+
+                    socket.on(
+                        "showTyping",
+                        (msg) => {
+
+                            const div =
+                                document.createElement(
+                                    "div"
+                                );
+
+                            div.classList.add(
+                                "notification-forTyping"
+                            );
+
+                            div.textContent =
+                                msg;
+
+                            messagesDiv.appendChild(
+                                div
+                            );
+
+                            clearTimeout(
+                                typingTimer
+                            );
+
+                            typingTimer =
+                                setTimeout(
+                                    () => {
+
+                                        div.remove();
+
+                                    },
+                                    1000
+                                );
+
+                        }
+                    );
+
+                }
+            );
+
+
+
+        // ---------------- JOIN ROOM ----------------
+
+        document
+            .getElementById(
+                "joinBtn"
+            )
+            .addEventListener(
+                "click",
+                () => {
+
+                    currentRoom =
+                        document
+                            .getElementById(
+                                "room"
+                            ).value;
+
+                    socket.emit(
+                        "joinRoom",
+                        {
+                            room:
+                                currentRoom
+                        }
+                    );
+
+                }
+            );
+
+
+
+        // ---------------- LEAVE ROOM ----------------
+
+        document
+            .getElementById(
+                "leaveBtn"
+            )
+            .addEventListener(
+                "click",
+                () => {
+
+                    socket.emit(
+                        "leaveRoom"
+                    );
+
+                    currentRoom = "";
+
+                }
+            );
+
+
+
+        // ---------------- SEND MESSAGE ----------------
+
+        document
+            .getElementById(
+                "sendBtn"
+            )
+            .addEventListener(
+                "click",
+                () => {
+
+                    const message =
+                        document
+                            .getElementById(
+                                "message"
+                            ).value;
+
+                    socket.emit(
+                        "sendMessage",
+                        {
+                            room:
+                                currentRoom,
+                            message
+                        }
+                    );
+
+                    document
+                        .getElementById(
+                            "message"
+                        ).value = "";
+
+                }
+            );
+
+
+
+        // ---------------- TYPING ----------------
+
+        document
+            .getElementById(
+                "message"
+            )
+            .addEventListener(
+                "input",
+                () => {
+
+                    socket.emit(
+                        "typing",
+                        {
+                            room:
+                                currentRoom
+                        }
+                    );
+
+                }
+            );
+
+    </script>
+
+</body>
+
+</html>

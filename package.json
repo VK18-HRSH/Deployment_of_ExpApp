@@ -1,0 +1,19 @@
+{
+  "name": "jwt-socket-chat-app",
+  "version": "1.0.0",
+  "description": "JWT + Socket.IO + MongoDB Atlas Chat App",
+  "type": "module",
+  "main": "deployment.js",
+  "scripts": {
+    "start": "node deployment.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.7.0",
+    "path": "^0.12.7",
+    "socket.io": "^4.8.3"
+  }
+}
